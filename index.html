@@ -3,23 +3,25 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>LoRa AI Color Converter</title>
+    <title>LoRa Multi-Mode Art</title>
     <style>
         body { font-family: 'Segoe UI', sans-serif; background: #0a0a0a; color: #fff; margin: 0; padding: 15px; display: flex; flex-direction: column; align-items: center; }
         .container { background: #1a1a1a; padding: 20px; border-radius: 20px; width: 100%; max-width: 400px; border: 1px solid #333; box-shadow: 0 10px 30px rgba(0,0,0,0.8); }
-        h2 { color: #00d4ff; text-align: center; margin-top: 0; font-weight: 900; text-transform: uppercase; letter-spacing: 1px; }
-        input[type="file"] { width: 100%; margin-bottom: 15px; background: #222; padding: 12px; border-radius: 10px; border: 1px solid #444; color: white; box-sizing: border-box; cursor: pointer; }
+        h2 { color: #00d4ff; text-align: center; margin-top: 0; font-weight: 900; text-transform: uppercase; }
+        input[type="file"] { width: 100%; margin-bottom: 15px; background: #222; padding: 12px; border-radius: 10px; border: 1px solid #444; color: white; box-sizing: border-box; }
         .control-group { margin-bottom: 20px; }
         label { display: block; margin-bottom: 8px; font-size: 0.9rem; color: #888; }
-        input[type="range"] { width: 100%; accent-color: #00d4ff; cursor: pointer; }
+        input[type="range"] { width: 100%; accent-color: #00d4ff; }
+        
         .switch-group { display: flex; align-items: center; justify-content: space-between; background: #222; padding: 12px; border-radius: 12px; margin-bottom: 10px; border: 1px solid #333; }
-        .btn-copy { width: 100%; padding: 18px; border: none; border-radius: 12px; font-weight: bold; cursor: pointer; background: #00d4ff; color: #000; font-size: 1rem; transition: 0.2s; }
-        .btn-copy:hover { background: #00b8e6; }
+        
+        .btn-copy { width: 100%; padding: 18px; border: none; border-radius: 12px; font-weight: bold; cursor: pointer; background: #00d4ff; color: #000; font-size: 1rem; margin-top: 10px; }
         .btn-copy:active { transform: scale(0.95); }
+
         #output { 
             width: 100%; margin-top: 20px; background: #000; border: 1px solid #333; border-radius: 12px;
-            padding: 15px; font-family: "Courier New", monospace; white-space: pre; overflow-x: auto;
-            text-align: center; box-sizing: border-box; line-height: 1.1;
+            padding: 15px; font-family: "Apple Color Emoji", "Segoe UI Emoji", monospace; white-space: pre; overflow-x: auto;
+            text-align: center; box-sizing: border-box; font-size: 12px; line-height: 14px;
         }
         .status { font-size: 0.85rem; color: #00d4ff; text-align: center; margin-top: 10px; display: none; font-weight: bold; }
     </style>
@@ -27,79 +29,46 @@
 <body>
 
     <div class="container">
-        <h2>LoRa AI Vision</h2>
+        <h2>🌈 LoRa Art Switch</h2>
+        
         <input type="file" id="upload" accept="image/*">
 
         <div class="control-group">
-            <label>Précision (Largeur) : <span id="wVal">25</span></label>
-            <input type="range" id="width" min="10" max="50" value="25">
+            <label>Largeur (Idéal 15-20) : <span id="wVal">20</span></label>
+            <input type="range" id="width" min="10" max="35" value="20">
         </div>
 
         <div class="switch-group">
-            <span>Boost de Saturation (IA)</span>
-            <input type="checkbox" id="boostMode" checked style="width: 20px; height: 20px;">
+            <span>Activer les Couleurs</span>
+            <input type="checkbox" id="colorMode" checked style="width: 24px; height: 24px;">
         </div>
 
-        <button class="btn-copy" onclick="copyResult()">COPIER L'ŒUVRE</button>
-        <div id="copyStatus" class="status">COPIÉ DANS LE PRESSE-PAPIER !</div>
+        <button class="btn-copy" onclick="copyResult()">📋 COPIER LE RÉSULTAT</button>
+        <div id="copyStatus" class="status">PRÊT POUR L'ENVOI !</div>
     </div>
 
-    <div id="output">En attente d'une image...</div>
+    <div id="output">Sélectionne une photo pour commencer...</div>
 
     <script>
         const upload = document.getElementById('upload');
         const output = document.getElementById('output');
         const widthInput = document.getElementById('width');
         const wVal = document.getElementById('wVal');
-        const boostMode = document.getElementById('boostMode');
-
-        // Palette de référence (Mapping Couleurs -> Emojis)
-        const emojiPalette = [
-            { r: 255, g: 255, b: 255, char: "⚪" }, // Blanc
-            { r: 0, g: 0, b: 0, char: "⬛" },       // Noir
-            { r: 255, g: 0, b: 0, char: "❤️" },     // Rouge
-            { r: 0, g: 255, b: 0, char: "🟢" },     // Vert
-            { r: 0, g: 0, b: 255, char: "🔵" },     // Bleu
-            { r: 255, g: 255, b: 0, char: "🟡" },   // Jaune
-            { r: 255, g: 165, b: 0, char: "🟠" },   // Orange
-            { r: 128, g: 0, b: 128, char: "💜" },   // Violet
-            { r: 139, g: 69, b: 19, char: "🟫" },   // Brun
-            { r: 173, g: 216, b: 230, char: "💎" }, // Bleu clair
-            { r: 255, g: 192, b: 203, char: "🌸" }  // Rose
-        ];
-
-        function getClosestEmoji(r, g, b) {
-            let closest = emojiPalette[0];
-            let minDistance = Infinity;
-
-            for (const item of emojiPalette) {
-                // Formule de distance euclidienne pour trouver la couleur la plus proche
-                const distance = Math.sqrt(
-                    Math.pow(r - item.r, 2) +
-                    Math.pow(g - item.g, 2) +
-                    Math.pow(b - item.b, 2)
-                );
-                if (distance < minDistance) {
-                    minDistance = distance;
-                    closest = item;
-                }
-            }
-            return closest.char;
-        }
+        const colorMode = document.getElementById('colorMode');
 
         function process() {
             const file = upload.files[0];
             if (!file) return;
 
             const reader = new FileReader();
-            reader.onload = (e) => {
+            reader.onload = function(e) {
                 const img = new Image();
-                img.onload = () => {
+                img.onload = function() {
                     const canvas = document.createElement('canvas');
                     const ctx = canvas.getContext('2d');
                     
                     const w = parseInt(widthInput.value);
-                    const h = Math.round(img.height * (w / img.width) * 0.7); 
+                    const h = Math.round(img.height * (w / img.width) * 0.85); 
                     
                     canvas.width = w;
                     canvas.height = h;
@@ -109,22 +78,37 @@
                     let result = "";
 
                     for (let i = 0; i < data.length; i += 4) {
-                        let r = data[i], g = data[i+1], b = data[i+2];
-
-                        // Simulation de "Boost IA" : Augmentation du contraste et de la saturation
-                        if (boostMode.checked) {
-                            const avg = (r + g + b) / 3;
-                            r = Math.min(255, r + (r - avg) * 0.5);
-                            g = Math.min(255, g + (g - avg) * 0.5);
-                            b = Math.min(255, b + (b - avg) * 0.5);
+                        const r = data[i], g = data[i+1], b = data[i+2];
+                        const bright = (r + g + b) / 3;
+                        
+                        if (colorMode.checked) {
+                            // Mode Couleurs Réelles (Cœurs, Ronds, Carrés)
+                            if (bright > 240) result += "⚪"; 
+                            else if (bright < 30) result += "🖤";
+                            else if (r > 200 && g > 180 && b < 100) result += "🟡"; 
+                            else if (r > 200 && g > 100 && b < 100) result += "❤️"; 
+                            else if (g > 150 && r < 120) result += "🟢"; 
+                            else if (b > 180 && r < 120) result += "🔵"; 
+                            else if (r > 180 && g > 100 && b < 50) result += "🟠"; 
+                            else if (r > 130 && g < 100 && b > 150) result += "💜"; 
+                            else if (r > 100 && g > 70 && b < 50) result += "🟫"; 
+                            else if (bright > 180) result += "⬜"; 
+                            else if (bright > 120) result += "🔘"; 
+                            else result += "⬛"; 
+                        } else {
+                            // Mode Sans Couleur (ASCII classique)
+                            const chars = "@%#*+=-:. ";
+                            const idx = Math.floor((bright / 255) * (chars.length - 1));
+                            result += chars[idx];
                         }
-
-                        result += getClosestEmoji(r, g, b);
 
                         if ((i / 4 + 1) % w === 0) result += "\n";
                     }
                     output.textContent = result;
-                    output.style.fontSize = `${Math.max(6, 12 - w/10)}px`;
+                    // Ajustement du style selon le mode
+                    output.style.fontSize = colorMode.checked ? "12px" : "8px";
+                    output.style.lineHeight = colorMode.checked ? "14px" : "8px";
+                    output.style.color = colorMode.checked ? "#fff" : "#0f0";
                 };
                 img.src = e.target.result;
             };
@@ -133,16 +117,17 @@
 
         function copyResult() {
             const text = output.textContent;
+            if(text.length < 10) return;
             navigator.clipboard.writeText(text).then(() => {
                 const status = document.getElementById('copyStatus');
                 status.style.display = "block";
-                setTimeout(() => status.style.display = "none", 2000);
+                setTimeout(() => status.style.display = "none", 2500);
             });
         }
 
         upload.addEventListener('change', process);
         widthInput.addEventListener('input', () => { wVal.textContent = widthInput.value; process(); });
-        boostMode.addEventListener('change', process);
+        colorMode.addEventListener('change', process);
     </script>
 </body>
 </html>
